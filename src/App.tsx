@@ -42,12 +42,13 @@ export default function App(){
  const msg=(s:string)=>{Toast(s);setTimeout(()=>Toast(''),4500)};
  const loadProfile=async(userId:string)=>{const {data,error}=await supabase.from('nexfit_user_profiles').select('*').eq('user_id',userId).maybeSingle();if(error||!data||!data.active){await supabase.auth.signOut();Profile(null);AuthReady(true);if(error)msg(error.message);else msg('এই অ্যাকাউন্টটি সক্রিয় নয়');return}Profile(data as UserProfile);AuthReady(true)};
  useEffect(()=>{let alive=true;supabase.auth.getSession().then(({data})=>{if(!alive)return;if(data.session)void loadProfile(data.session.user.id);else AuthReady(true)});const {data:{subscription}}=supabase.auth.onAuthStateChange((_event,session)=>{if(!alive)return;if(!session){Profile(null);AuthReady(true)}else{void Promise.resolve().then(()=>loadProfile(session.user.id))}});return()=>{alive=false;subscription.unsubscribe()}},[]);
- const load=async()=>{if(!profile)return;const [m,c,a,p,g]=await Promise.all([
+ const loadAllCustomers=async()=>{const all:any[]=[];for(let from=0;from<1000000;from+=1000){const {data,error}=await supabase.from('customers').select('*,moderators(name,balance)').order('created_at',{ascending:false}).range(from,from+999);if(error)return {data:null,error};const page=data||[];all.push(...page);if(page.length<1000)return {data:all,error:null}}return {data:all,error:null}};
+ const load=async()=>{if(!profile)return;const [m,a,p,g,c]=await Promise.all([
   supabase.from('moderators').select('*').order('name'),
-  supabase.from('customers').select('*,moderators(name,balance)').order('created_at',{ascending:false}).limit(5000),
   supabase.from('activity_logs').select('*').order('created_at',{ascending:false}).limit(100),
   isAdmin?supabase.from('nexfit_user_profiles').select('username,moderator_id,active').eq('role','moderator'):Promise.resolve({data:[],error:null} as any),
-  supabase.from('nexfit_products').select('*').order('created_at',{ascending:false})
+  supabase.from('nexfit_products').select('*').order('created_at',{ascending:false}),
+  loadAllCustomers()
  ]);if(m.error||c.error){C(false);msg(m.error?.message||c.error?.message||'Supabase connection error');return}
  const profiles=(p.data||[]) as ProfileRow[];
  M((m.data||[]).map((x:any)=>{const login=profiles.find(y=>y.moderator_id===x.id);return {...x,username:login?.username,login_active:login?.active}}));
